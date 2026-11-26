@@ -144,6 +144,15 @@ td{border-bottom:1px solid var(--line);padding:10px;vertical-align:top}
 .check li::before{content:counter(ck);position:absolute;left:0;top:9px;width:26px;height:26px;border-radius:7px;border:2px solid var(--bright);color:var(--bright);font-weight:800;font-size:14px;display:grid;place-items:center}
 article section{scroll-margin-top:80px}
 .prompt+.prompt{margin-top:14px}
+#olabox{margin:0 0 18px}
+.ola{font-size:18px;color:#fff;margin:0}
+.linkbtn{background:none;border:0;color:#dfe8f7;text-decoration:underline;font:15px Figtree,sans-serif;cursor:pointer;padding:8px 4px;min-height:40px}
+.nomebox{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);border-radius:14px;padding:16px;max-width:520px}
+.nomebox label{display:block;font-weight:600;font-size:17px;margin-bottom:8px}
+.nomerow{display:flex;flex-wrap:wrap;gap:10px}
+.nomerow input{flex:1 1 220px;min-height:46px;font:16px Figtree,sans-serif;padding:0 14px;border-radius:10px;border:2px solid transparent;background:#fff;color:#0f1a2e}
+.nomeaviso{font-size:14px;color:#dfe8f7;margin:10px 0 0}
+.nota-q{float:right;font-size:13px;font-weight:600;color:var(--mute);margin-left:6px}
 footer{border-top:1px solid var(--line);color:var(--mute);font-size:14px}
 @media(max-width:900px){.modgrid{grid-template-columns:minmax(0,1fr);gap:20px}.side{position:static}.side ol{display:flex;overflow-x:auto;gap:4px;padding-bottom:6px}.side li{padding-left:0;flex:none}.side li::before,.side .dot{display:none}.side a{border:1px solid var(--line);padding:8px 12px}.two{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:700px){.flow{grid-auto-flow:row;grid-auto-columns:auto}.flow li{text-align:left;padding:0 0 14px 30px}.flow li::before{left:0;top:1px;transform:none}.flow li::after{left:7px;top:10px;width:4px;height:100%}}
@@ -2361,6 +2370,11 @@ const KEY='trilha-tech-glpg-v1';
 let done=new Set();
 try{done=new Set(JSON.parse(localStorage.getItem(KEY)||'[]'))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify([...done]))}catch(e){}};
+const NKEY='trilha-tech-glpg-nome',SKEY='trilha-tech-glpg-testes';
+let nome='';try{nome=localStorage.getItem(NKEY)||''}catch(e){}
+let notas={};try{notas=JSON.parse(localStorage.getItem(SKEY)||'{}')}catch(e){}
+const salvaNome=v=>{nome=v;try{v?localStorage.setItem(NKEY,v):localStorage.removeItem(NKEY)}catch(e){}};
+const salvaNota=(id,h,t)=>{notas[id]={h,t,d:new Date().toISOString().slice(0,10)};try{localStorage.setItem(SKEY,JSON.stringify(notas))}catch(e){}};
 const app=document.getElementById('app');
 const N=MODULOS.length;
 const byId=Object.fromEntries(MODULOS.map(m=>[m.id,m]));
@@ -2370,9 +2384,10 @@ const shuffle=a=>{const b=a.slice();for(let i=b.length-1;i>0;i--){const j=Math.f
 const escT=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 function updPill(){
- document.getElementById('pill').textContent=done.size+' de '+N+' concluídos';
+ document.getElementById('pill').textContent=(nome?nome+': ':'')+done.size+' de '+N+' concluídas';
  const m=document.getElementById('meter');if(m)m.style.width=(100*done.size/N)+'%';
- const l=document.getElementById('meterlbl');if(l)l.textContent=done.size===0?'Nenhum módulo concluído ainda.':done.size+' de '+N+' módulos concluídos.';
+ const l=document.getElementById('meterlbl');
+ if(l){const f=N-done.size;l.textContent=done.size===0?(nome?nome+', você ainda não concluiu nenhuma parada.':'Nenhuma parada concluída ainda.'):f===0?(nome?'Parabéns, '+nome+'! Você concluiu a trilha inteira.':'Trilha concluída.'):(nome?nome+', você concluiu '+done.size+' de '+N+' paradas. Faltam '+f+'.':done.size+' de '+N+' paradas concluídas.')}
 }
 
 let mapRO=null;
@@ -2415,6 +2430,7 @@ function viewInicio(){
 <section class="band hero"><div class="wrap">
 <h1>Trilha Tech Galapagos</h1>
 <p class="lead">Um mapa da tecnologia que usamos, para entender as conversas técnicas e não ficar perdido nas reuniões. São ${N} paradas, dos fundamentos à IA, cada uma com teoria técnica e exemplos reais dos nossos repositórios.</p>
+<div id="olabox"></div>
 <div class="meter" role="progressbar" aria-label="Progresso na trilha"><i id="meter" style="width:0"></i></div>
 <div class="meterlbl" id="meterlbl"></div>
 <div class="btns"><a class="btn pri" href="#${MODULOS.find(m=>!done.has(m.id))?.id||'quiz-final'}">${done.size?'Continuar a trilha':'Começar pela primeira parada'}</a><a class="btn sec" href="#glossario">Abrir o glossário</a></div>
@@ -2446,16 +2462,27 @@ function viewInicio(){
 <li>Deixe o glossário aberto numa aba durante as reuniões.</li>
 </ol></aside>
 </div></section>`;
- updPill();drawMap(document.getElementById('map'));
+ montaNome();updPill();drawMap(document.getElementById('map'));
 }
 
+function montaNome(){
+ const box=document.getElementById('olabox');if(!box)return;
+ if(nome){
+  box.innerHTML='<p class="ola">Olá, <b id="nm"></b>. <button type="button" class="linkbtn" id="trocar">Não é você?</button></p>';
+  document.getElementById('nm').textContent=nome;
+  document.getElementById('trocar').addEventListener('click',()=>{salvaNome('');montaNome();updPill()});
+ }else{
+  box.innerHTML='<form class="nomebox" id="fnome"><label for="nome">Como você se chama?</label><div class="nomerow"><input id="nome" maxlength="40" autocomplete="given-name" placeholder="Seu nome" required><button class="btn pri" type="submit">Salvar</button></div><p class="nomeaviso">Seu nome, seu progresso e os resultados dos testes ficam salvos só neste navegador.</p></form>';
+  document.getElementById('fnome').addEventListener('submit',e=>{e.preventDefault();const v=document.getElementById('nome').value.trim().replace(/\s+/g,' ').slice(0,40);if(!v)return;salvaNome(v);montaNome();updPill()});
+ }
+}
 function quizHTML(qs,pref){
  return qs.map((q,qi)=>{
   const ops=shuffle(q.o.map((t,i)=>({t,ok:i===0})));
   return `<div class="q" data-q="${pref}${qi}"><h3>${q.q}</h3><div class="opts">${ops.map(o=>`<button class="opt" type="button" data-ok="${o.ok?1:0}">${o.t}</button>`).join('')}</div><p class="ex" hidden><b></b> ${q.e}</p></div>`;
  }).join('');
 }
-function bindQuiz(root,scoreEl,total){
+function bindQuiz(root,scoreEl,total,fim){
  let ans=0,hits=0;
  root.querySelectorAll('.q').forEach(q=>{
   q.querySelectorAll('.opt').forEach(b=>b.addEventListener('click',()=>{
@@ -2465,6 +2492,7 @@ function bindQuiz(root,scoreEl,total){
    const ex=q.querySelector('.ex');ex.hidden=false;const lb=ex.querySelector('b');lb.textContent=ok?'Isso mesmo.':'Não é essa.';lb.className=ok?'ok':'no';
    ans++;if(ok)hits++;
    if(scoreEl)scoreEl.textContent=`Acertos: ${hits} de ${ans} respondidas (total de ${total}).`;
+   if(ans===total&&fim)fim(hits);
   }));
  });
 }
@@ -2472,7 +2500,7 @@ function bindQuiz(root,scoreEl,total){
 function viewModulo(m){
  const i=MODULOS.indexOf(m);const c=cor(m.grupo);
  const prev=MODULOS[i-1],next=MODULOS[i+1];
- const side=MODULOS.map(x=>`<li><span class="dot${done.has(x.id)?' done':''}" style="border-color:${cor(x.grupo)};color:${cor(x.grupo)}"></span><a href="#${x.id}"${x===m?' aria-current="page"':''}>${x.curto}</a></li>`).join('');
+ const side=MODULOS.map(x=>`<li><span class="dot${done.has(x.id)?' done':''}" style="border-color:${cor(x.grupo)};color:${cor(x.grupo)}"></span><a href="#${x.id}"${x===m?' aria-current="page"':''}>${x.curto}${notas[x.id]?`<span class="nota-q">${notas[x.id].h}/${notas[x.id].t}</span>`:''}</a></li>`).join('');
  const frases=m.frases.map(f=>`<tr><td><b>${f[0]}</b></td><td>${f[1]}</td><td>${f[2]}</td></tr>`).join('');
  const deep=!!m.conceitos;
  const prompts=m.prompts||[m.prompt];
@@ -2513,7 +2541,13 @@ ${prev?`<a class="btn out" href="#${prev.id}">← ${prev.curto}</a>`:`<a class="
 ${next?`<a class="btn out" href="#${next.id}">${next.curto} →</a>`:`<a class="btn out" href="#quiz-final">Quiz final →</a>`}
 </div>
 </article></div></section>`;
- bindQuiz(document.getElementById('quiz'),document.getElementById('score'),m.quiz.length);
+ bindQuiz(document.getElementById('quiz'),document.getElementById('score'),m.quiz.length,h=>{
+  salvaNota(m.id,h,m.quiz.length);
+  const cur=app.querySelector('.side a[aria-current]');if(cur){cur.querySelector('.nota-q')?.remove();const sp=document.createElement('span');sp.className='nota-q';sp.textContent=h+'/'+m.quiz.length;cur.appendChild(sp)}
+  const sc=document.getElementById('score');const t=m.quiz.length;
+  sc.textContent=(h===t?(nome?'Perfeito, '+nome+'! ':'Perfeito! '):h>=t-2?(nome?'Muito bem, '+nome+'. ':'Muito bem. '):(nome?nome+', vale reler esta parada. ':'Vale reler esta parada. '))+`Você acertou ${h} de ${t}.`+(done.has(m.id)?'':' Se quiser, marque a parada como concluída.');
+ });
+ const ult=notas[m.id];if(ult){document.getElementById('score').textContent=`Seu último resultado neste teste: ${ult.h} de ${ult.t}. As alternativas foram embaralhadas; responda de novo se quiser.`}
  const mk=document.getElementById('mark');
  mk.addEventListener('click',()=>{
   if(done.has(m.id))done.delete(m.id);else done.add(m.id);
@@ -2559,7 +2593,11 @@ function viewQuizFinal(){
 <div class="pager"><a class="btn out" href="#inicio">← Voltar ao mapa</a><button class="btn fill" type="button" id="novo">Sortear outras 10</button></div>
 </article></div></section>`;
  document.querySelectorAll('#quiz .q').forEach((el,i)=>{const p=el.querySelector('.ex');const a=document.createElement('a');a.href='#'+qs[i].mod.id;a.textContent=' Revisar: '+qs[i].mod.curto+' →';p.appendChild(a)});
- bindQuiz(document.getElementById('quiz'),document.getElementById('score'),10);
+ bindQuiz(document.getElementById('quiz'),document.getElementById('score'),10,h=>{
+  salvaNota('quiz-final',h,10);
+  document.getElementById('score').textContent=(nome?nome+', você':'Você')+` acertou ${h} de 10.`+(h>=8?' Ótimo resultado.':' As explicações indicam as paradas para revisar.');
+ });
+ const uf=notas['quiz-final'];if(uf){document.getElementById('score').textContent=`Seu último resultado no quiz final: ${uf.h} de 10.`}
  document.getElementById('novo').addEventListener('click',()=>{viewQuizFinal();scrollTo(0,0)});
  updPill();
 }
